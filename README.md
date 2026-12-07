@@ -1,193 +1,63 @@
-# RouterManager
+# Router Manager
 
-**RouterManager** is a lightweight Android application that wraps your router’s web management portal inside a native mobile interface using WebView. It automatically detects your router's IP address and provides quick, repeatable access - removing the need to open a browser and manually enter an IP each time.
+Router Manager is an Android companion for accessing and managing a TP-Link router from the same local Wi-Fi network. This fork adds a native dashboard and an on-device TP-Link legacy CGI adapter while keeping the original router web portal available.
 
----
+## Features
 
-[![Buy Me A Coffee](https://img.shields.io/badge/☕-Buy%20me%20a%20coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://github.com/sponsors/amiralhafiz)
+- Detects the current network gateway and lets you edit the router's local address.
+- Connects directly from Android to supported TP-Link legacy firmware exposing `/cgi_gdpr`.
+- Shows router model, firmware, hardware version, uptime, WAN connection status, Wi-Fi state, SSID and channel when reported by the router.
+- Lists DHCP leases and Wi-Fi-associated devices, merging matching MAC addresses.
+- Displays device IP/MAC/hostname and router-reported packet counters where available.
+- Offers confirmed Wi-Fi enable/disable and router reboot actions.
+- Keeps the original router WebView for vendor pages such as Traffic Statistics and Bandwidth Control.
+- Encrypts the saved router password with Android Keystore AES-GCM. Credentials are stored on-device and are not sent to GitHub or a cloud backend.
+- Works on demand: no background service, remote server or always-on PC is required.
 
-Your support helps me stay motivated and spend more time maintaining and improving open source projects. Thanks for being awesome! 💖
+## Router compatibility
 
----
+The initial adapter targets TP-Link legacy web firmware used by models such as TL-WR841N V13/V14 that expose the `/cgi_gdpr` interface. Firmware revisions and regional builds can differ. The app reports unavailable sections rather than inventing data.
 
-## 🧠 AI-Built: Powered by ChatGPT Codex
+The target device used during development is a **TP-Link TL-WR841N V14**. Compatibility still needs to be confirmed against the owner's physical router; building the APK cannot prove a live router login from GitHub Actions.
 
-This project was built with approximately **80% of the code written using ChatGPT Codex**. More than just a code assistant, the AI acted as a **coding collaborator and QA engine**, helping validate architecture, fix issues in real time, and streamline repetitive development tasks.
+### Bandwidth and traffic statistics
 
-> ❗ This project is not designed to teach programming. Its purpose is to demonstrate how modern AI tools can meaningfully **accelerate real-world software development** - even for production-ready mobile apps.
+The WR841N firmware provides its own Traffic Statistics and Bandwidth Control pages. Open **Router admin** in the app and navigate to the router's relevant pages to inspect per-device totals or configure IP-based limits. The native dashboard does not claim to show real-time Mbps when the router API does not provide a verified rate.
 
----
+## Build
 
-## 🔧 Why a Router Manager?
-
-Not all routers come with official mobile apps. Most rely on outdated web portals that require manual IP entry in a browser. This app doesn't attempt to replace the router’s UI - instead, it **augments it** by offering:
-
-- 🔍 Automatic router IP detection
-- 🌐 Native WebView integration
-- 🔁 Persistent, one-tap access to your router’s web admin panel
-- 📱 A mobile-optimized, app-like experience
-
----
-
-## ✨ Features
-
-- ✅ Auto-scans local network for router IP
-- ✅ Saves IP for future launches
-- ✅ Loads the web interface in a secure WebView
-- ✅ "Off" button to reset stored IP
-- ✅ Simple and intuitive interface
-
----
-
-## ⚙️ Prerequisites
-
-Before building or running the project, ensure the following are installed:
-
-- **Android Studio** (Electric Eel or newer recommended)
-- **Android SDK**
-- **JDK 17** (required for Android Gradle Plugin 8.x)
-- **Git** (for automatic versioning - fallback supported if missing)
-
-### Configure Android SDK path
-
-Create a `local.properties` file in the project root containing:
-
-```ini
-sdk.dir=/path/to/Android/Sdk
-```
-
-Alternatively, set the `ANDROID_SDK_ROOT` environment variable.
-
-`local.properties` is already listed in `.gitignore` and should not be committed.
-
----
-
-## 🛠️ Building the App
-
-Use the Gradle wrapper provided in the project.
-
-### On macOS/Linux:
+The project uses the Gradle wrapper, Android Gradle Plugin 8.10.1, Gradle 8.11.1 and JDK 17.
 
 ```bash
-./gradlew assembleDebug
-./gradlew installDebug
+./gradlew testDebugUnitTest assembleDebug
 ```
 
-### On Windows:
+The debug APK is generated at:
 
-```cmd
-gradlew.bat assembleDebug
-gradlew.bat installDebug
-```
+`app/build/outputs/apk/debug/app-debug.apk`
 
-This will build and optionally install the debug APK on a connected Android device or emulator.
+A GitHub Actions workflow builds the debug APK on every push to `main` and uploads it as the `Router-Manager-debug-apk` workflow artifact. It can also be started manually from the Actions tab.
 
----
+## First launch
 
-## 🚦 Versioning
+1. Connect the Android phone to the same Wi-Fi network as the router.
+2. Open Router Manager.
+3. Enter the router's local address (for example, `192.168.0.1`), web-admin username and password.
+4. Save and open the dashboard.
+5. Use **Refresh router data** to retrieve the current router snapshot.
 
-This app uses Git-based versioning built into the Gradle build script.
+Router credentials are encrypted using the Android Keystore on the phone. Do not share the router password or commit it to the repository.
 
-- `git rev-list --count HEAD` is used as `versionCode`
-- `git rev-parse --short HEAD` is used as part of `versionName`
+## Security notes
 
-Fallback logic applies if Git is unavailable:
+- Router communication is local to the phone's current network and uses the router's stock HTTP interface.
+- Use the app only with routers you own or are authorized to administer.
+- Wi-Fi disable and reboot actions require in-app confirmation because they interrupt connectivity.
+- Router stock firmware may use HTTP. The app does not expose a remote management service or tunnel the admin interface to the public internet.
+- Do not install APKs from untrusted sources. Prefer the APK produced by this repository's GitHub Actions workflow.
 
-- `versionCode = 1`
-- `versionName = v0.00.01-dev`
+## Attribution and license
 
-**Versioning format:**
+This fork retains the upstream RouterManager project's personal, non-commercial use license and attribution. See [LICENSE](LICENSE).
 
-```
-v<major>.<minor>.<patch>-<sha>
-```
-
-Example:
-
-```
-v0.00.01-abc123
-v0.00.10-def456
-v0.01.01-ghi789
-```
-
----
-## 🔒 ProGuard & Release Builds
-
-Release builds can be minified with ProGuard. The rules in `app/proguard-rules.pro` keep WebView classes, Kotlin coroutines and Material dynamic color utilities while stripping debug logs.
-Minification is disabled by default so `assembleRelease` works out of the box.
-
-
-## ✅ Running Instrumentation Tests
-
-To run Android UI tests:
-
-```bash
-./gradlew connectedAndroidTest
-```
-
-Ensure a device or emulator is connected.
-
----
-
-## 📱 How to Use
-
-1. Install the app on your Android device.
-2. Launch **RouterManager**.
-3. On first run, the app scans your local network and auto-detects your router’s IP.
-4. The router IP is saved for future launches.
-5. Tap **Access** to open the WebView.
-6. Use the **Off** button to reset the saved address and re-trigger detection.
-
-By default the app **permits cleartext (HTTP) traffic** so it can communicate with routers that don't support HTTPS. If you'd rather restrict cleartext access, edit `app/src/main/res/xml/network_security_config.xml` to allow only local networks:
-
-```xml
-<?xml version="1.0" encoding="utf-8"?>
-<network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
-    <domain-config cleartextTrafficPermitted="true">
-        <!-- Allow local routers -->
-        <domain includeSubdomains="true">10.0.0.0/8</domain>
-        <domain includeSubdomains="true">172.16.0.0/12</domain>
-        <domain includeSubdomains="true">192.168.0.0/16</domain>
-    </domain-config>
-</network-security-config>
-```
-
-This restricts HTTP access to devices with addresses starting with `10.*`,
-`172.16.*`–`172.31.*`, or `192.168.*`.
-
----
-
-## 🔒 Permissions
-
-RouterManager requires the following permissions to detect your router's gateway IP and access the web interface:
-
-- `INTERNET`
-- `ACCESS_WIFI_STATE`
-- `ACCESS_NETWORK_STATE`
-
-No personal data is collected or transmitted.
-
----
-
-## 👤 Author
-
-**Amir Al Hafiz**
-
-> Maintainer and creator of RouterManager  
-> Built using ChatGPT Codex - AI-powered Android development
-
----
-
-## 📄 License
-
-This project is licensed under the [Personal Use License](LICENSE).
-You are free to use and modify the code for non-commercial purposes with proper attribution.
-
----
-
-## 📢 Final Notes
-
-RouterManager is not intended as a replacement for official router apps or UIs. Instead, it offers a convenient, mobile-optimized wrapper around what already exists - built as a personal-use utility and a **demonstration of AI-enhanced software development**.
-
-Feel free to clone, run, and explore the code. Feedback is welcome!
+The TP-Link legacy protocol adapter was independently implemented for this fork with reference to the publicly available protocol research and compatibility notes in [Smeagolworms4/tp-link-legacy-api](https://github.com/Smeagolworms4/tp-link-legacy-api). Its MIT license notice is included in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
