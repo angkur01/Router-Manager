@@ -14,7 +14,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.card.MaterialCardView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -162,7 +161,8 @@ class DashboardActivity : AppCompatActivity() {
     private fun render(snapshot: RouterSnapshot) {
         val model = snapshot.model ?: "TP-Link router"
         val version = listOfNotNull(snapshot.hardware, snapshot.firmware).joinToString(" • ")
-        routerText.text = model + if (version.isBlank()) "" else "\n" + version +
+        routerText.text = model +
+            (if (version.isBlank()) "" else "\n" + version) +
             (snapshot.uptimeSeconds?.let { "\nUptime: " + formatDuration(it) } ?: "")
         wanText.text = "Internet: " + (snapshot.wanStatus ?: "not reported by firmware")
         wifiText.text = "Wi-Fi: " +
@@ -262,25 +262,16 @@ class DashboardActivity : AppCompatActivity() {
         }
     }
 
-    private fun card(): MaterialCardView {
-        return MaterialCardView(this).apply {
-            radius = dp(20).toFloat()
-            cardElevation = 0f
-            setCardBackgroundColor(cardColor)
-            strokeWidth = dp(1)
-            setStrokeColor(Color.rgb(34, 49, 72))
-            val inner = LinearLayout(this@DashboardActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(16), dp(16), dp(16), dp(16))
+    private fun card(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor(cardColor)
+                setStroke(dp(1), Color.rgb(34, 49, 72))
             }
-            addView(inner)
-            tag = inner
         }
-    }
-
-    private fun TextView.attachTo(card: MaterialCardView, top: Int = 0) {
-        val inner = card.tag as LinearLayout
-        inner.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) })
     }
 
     private fun button(label: String, outlined: Boolean = false, onClick: () -> Unit): MaterialButton {
