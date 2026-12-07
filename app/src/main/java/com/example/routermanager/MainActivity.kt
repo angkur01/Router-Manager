@@ -3,7 +3,6 @@ package com.example.routermanager
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Intent
-import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.net.http.SslError
 import android.os.Bundle
@@ -18,16 +17,13 @@ import android.webkit.WebViewClient
 import android.webkit.WebSettings
 import android.widget.ProgressBar
 import com.example.routermanager.BaseWebViewActivity
-import androidx.core.content.edit
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 
 class MainActivity : BaseWebViewActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var webView: WebView
-    private lateinit var prefs: SharedPreferences
-    private var sslTrusted: Boolean = false
-    private val pendingSslHandlers = mutableListOf<SslErrorHandler>()
+    private var routerHost: String = ""
 
     private inner class RouterWebViewClient : WebViewClient() {
         @SuppressLint("WebViewClientOnReceivedSslError")
@@ -36,33 +32,31 @@ class MainActivity : BaseWebViewActivity() {
             handler: SslErrorHandler?,
             error: SslError?
         ) {
-            if (sslTrusted) {
-                handler?.proceed()
-                return
-            }
-
-            handler?.let { pendingSslHandlers.add(it) }
-
-            if (pendingSslHandlers.size == 1) {
+            // Never bypass certificate validation or persist a trust-all decision.
+            handler?.cancel()
+            if (!isFinishing) {
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle(getString(R.string.ssl_certificate_error_title))
-                    .setMessage(
-                        getString(R.string.ssl_certificate_error_message)
-                    )
-                    .setPositiveButton(getString(R.string.action_continue)) { _, _ ->
-                        sslTrusted = true
-                        prefs.edit { putBoolean(PrefsKeys.KEY_SSL_TRUSTED, true) }
-                        pendingSslHandlers.forEach { it.proceed() }
-                        pendingSslHandlers.clear()
-                    }
-                    .setNegativeButton(getString(R.string.action_cancel)) { _, _ ->
-                        prefs.edit { remove(PrefsKeys.KEY_SSL_TRUSTED) }
-                        pendingSslHandlers.forEach { it.cancel() }
-                        pendingSslHandlers.clear()
-                    }
-                    .setCancelable(false)
+                    .setMessage("The router presented an untrusted HTTPS certificate. Connection blocked for your safety. Use its local HTTP address if supported.")
+                    .setPositiveButton(android.R.string.ok, null)
                     .show()
             }
+        }
+
+        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+            val uri = request?.url ?: return true
+            val schemeAllowed = uri.scheme.equals("http", true) || uri.scheme.equals("https", true)
+            val hostAllowed = uri.host.equals(routerHost, true)
+            return !(schemeAllowed && hostAllowed)
+        }
+
+        @Deprecated("Deprecated in Java")
+        @Suppress("DEPRECATION")
+        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+            val uri = runCatching { android.net.Uri.parse(url ?: return true) }.getOrNull() ?: return true
+            val schemeAllowed = uri.scheme.equals("http", true) || uri.scheme.equals("https", true)
+            val hostAllowed = uri.host.equals(routerHost, true)
+            return !(schemeAllowed && hostAllowed)
         }
 
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -120,11 +114,9 @@ class MainActivity : BaseWebViewActivity() {
     @SuppressLint("SetJavaScriptEnabled", "ObsoleteSdkInt")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefs = settingsPrefs
-        sslTrusted = savedInstanceState?.getBoolean(PrefsKeys.KEY_SSL_TRUSTED)
-            ?: prefs.getBoolean(PrefsKeys.KEY_SSL_TRUSTED, false)
-        val routerUrl = prefs.getString(PrefsKeys.KEY_ROUTER_URL, "")
-            ?: ""
+        val prefs = settingsPrefs
+        val routerUrl = prefs.getString(PrefsKeys.KEY_ROUTER_URL, "") ?: ""
+        routerHost = android.net.Uri.parse(routerUrl).host.orEmpty()
         setContentView(R.layout.activity_main)
 
         webView = findViewById(R.id.routerWebView)
@@ -172,26 +164,7 @@ class MainActivity : BaseWebViewActivity() {
                 WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
 
-        if (routerUrl.startsWith("https://") && !sslTrusted) {
-            AlertDialog.Builder(this)
-                .setTitle(getString(R.string.ssl_certificate_error_title))
-                .setMessage(getString(R.string.ssl_certificate_error_message))
-                .setPositiveButton(getString(R.string.action_continue)) { _, _ ->
-                    sslTrusted = true
-                    prefs.edit { putBoolean(PrefsKeys.KEY_SSL_TRUSTED, true) }
-                    webView.loadUrl(routerUrl)
-                }
-                .setNegativeButton(getString(R.string.action_cancel)) { _, _ ->
-                    val intent = Intent(this, SetupActivity::class.java)
-                    intent.putExtra(Constants.EXTRA_FORCE_SETUP, true)
-                    startActivity(intent)
-                    finish()
-                }
-                .setCancelable(false)
-                .show()
-        } else {
-            webView.loadUrl(routerUrl)
-        }
+        webView.loadUrl(routerUrl)
 
         refreshButton.setOnClickListener {
             webView.url?.let { currentUrl -> webView.loadUrl(currentUrl) }
@@ -212,8 +185,4 @@ class MainActivity : BaseWebViewActivity() {
         }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean(PrefsKeys.KEY_SSL_TRUSTED, sslTrusted)
-    }
 }
