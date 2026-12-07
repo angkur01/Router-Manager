@@ -15,6 +15,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebSettings
+import androidx.core.content.edit
 import android.widget.ProgressBar
 import com.example.routermanager.BaseWebViewActivity
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
