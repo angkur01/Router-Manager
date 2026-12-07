@@ -533,21 +533,18 @@ class TpLinkLegacyClient(
 
         private fun readLine(stream: BufferedInputStream): String {
             val bytes = ByteArrayOutputStream()
-            var previous = -1
             while (true) {
                 val next = stream.read()
                 if (next == -1) {
                     if (bytes.size() == 0) return ""
                     break
                 }
-                if (previous == 13 && next == 10) {
-                    val data = bytes.toByteArray()
-                    return data.copyOf(maxOf(0, data.size - 1)).toString(Charsets.ISO_8859_1)
-                }
+                if (next == 10) break
                 bytes.write(next)
-                previous = next
             }
-            return bytes.toString(Charsets.ISO_8859_1.name())
+            val data = bytes.toByteArray()
+            val length = if (data.isNotEmpty() && data.last() == 13.toByte()) data.size - 1 else data.size
+            return data.copyOf(length).toString(Charsets.ISO_8859_1)
         }
 
         private fun readExact(stream: BufferedInputStream, length: Int): ByteArray {
