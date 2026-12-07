@@ -564,15 +564,30 @@ class TpLinkLegacyClient(
         private fun readChunked(stream: BufferedInputStream): ByteArray {
             val output = ByteArrayOutputStream()
             while (true) {
-                val sizeLine = readLine(stream).substringBefore(';').trim()
-                val size = sizeLine.toIntOrNull(16)
-                    ?: throw IOException("Router returned an invalid chunked response.")
-                if (size == 0) {
+                // Some router firmwares insert empty lines or chunk extensions.
+                var sizeLine = readLine(stream).trim()
+                while (sizeLine.isEmpty()) sizeLine = readLine(stream).trim()
+                val token = sizeLine.substringBefore(';').trim().removePrefix("0x").removePrefix("0X")
+                val hex = Regex("^[0-9A-Fa-f]+").find(token)?.value
+                    ?: throw IOException("Router sent an unreadable chunk header: " +
+                        sizeLine.take(40).ifBlank { "<empty>" })
+                val size = hex.toLongOrNull(16)
+                    ?: throw IOException("Router sent an invalid chunk length.")
+                if (size == 0L) {
+                    // Consume optional trailer headers through the terminating blank line.
                     while (readLine(stream).isNotEmpty()) { /* trailer headers */ }
                     break
                 }
-                output.write(readExact(stream, size))
-                readExact(stream, 2)
+                if (size > Int.MAX_VALUE) throw IOException("Router response chunk is too large.")
+                output.write(readExact(stream, size.toInt()))
+                // Consume the chunk delimiter, accepting CRLF and LF-only firmware responses.
+                val first = stream.read()
+                if (first == 13) {
+                    val second = stream.read()
+                    if (second != 10) throw IOException("Router sent a malformed chunk delimiter.")
+                } else if (first != 10) {
+                    throw IOException("Router sent a malformed chunk delimiter.")
+                }
             }
             return output.toByteArray()
         }
