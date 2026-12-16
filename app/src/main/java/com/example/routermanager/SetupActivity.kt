@@ -63,13 +63,10 @@ class SetupActivity : AppCompatActivity() {
 
         val detectedGateway = detectGateway() ?: "192.168.0.1"
         val hostField = field("Router IP address", prefs.getString(PrefsKeys.KEY_ROUTER_HOST, detectedGateway) ?: detectedGateway)
-        val userField = field("Router username", prefs.getString(PrefsKeys.KEY_ROUTER_USERNAME, "admin") ?: "admin")
         val passwordField = field("Router admin password", SecureStore.readPassword(this).orEmpty(), password = true)
 
         root.addView(label("ROUTER ADDRESS", 11, accentColor, true, 24))
         root.addView(hostField, params(top = 7))
-        root.addView(label("USERNAME", 11, accentColor, true, 18))
-        root.addView(userField, params(top = 7))
         root.addView(label("ADMIN PASSWORD", 11, accentColor, true, 18))
         root.addView(passwordField, params(top = 7))
 
@@ -91,11 +88,10 @@ class SetupActivity : AppCompatActivity() {
 
         connectButton.setOnClickListener {
             val host = hostField.text.toString().trim().removePrefix("http://").removePrefix("https://").trimEnd('/')
-            val username = userField.text.toString().trim()
             val password = passwordField.text.toString()
 
-            if (host.isBlank() || username.isBlank() || password.isBlank()) {
-                Toast.makeText(this, "Enter the router address, username and password.", Toast.LENGTH_LONG).show()
+            if (host.isBlank() || password.isBlank()) {
+                Toast.makeText(this, "Enter the router address and admin password.", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
             if (!isPrivateRouterAddress(host)) {
@@ -105,7 +101,7 @@ class SetupActivity : AppCompatActivity() {
 
             prefs.edit {
                 putString(PrefsKeys.KEY_ROUTER_HOST, host)
-                putString(PrefsKeys.KEY_ROUTER_USERNAME, username)
+                putString(PrefsKeys.KEY_ROUTER_USERNAME, "admin")
                 putString(PrefsKeys.KEY_ROUTER_URL, "http://" + host + "/")
             }
             try {
