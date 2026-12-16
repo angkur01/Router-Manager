@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-apk-${{ github.ref }}
+  group: android-apk-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -33,77 +33,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Apply uploaded project fixes
-        shell: bash
+      - name: Apply repaired project overlay
         run: |
           unzip -o imported-fix/router-manager-overlay.zip -d .
           chmod +x ./gradlew
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          setup = Path("app/src/main/java/com/example/routermanager/SetupActivity.kt")
-          s = setup.read_text()
-          s = s.replace("root.addView(connectButton, LayoutParams(", "root.addView(connectButton, LinearLayout.LayoutParams(", 1)
-          route_pattern = r"connectivity\.getLinkProperties\(network\)\s*\.routes\s*\.firstOrNull(\s*\{[^}]*\})\s*\?\.gateway\s*\?\.hostAddress"
-          route_replacement = r"connectivity.getLinkProperties(network)?.routes?.firstOrNull\1?.gateway?.hostAddress"
-          s, route_count = re.subn(route_pattern, route_replacement, s, count=1)
-          list_count = route_count
-          if route_count != 1 or list_count != 1:
-              raise SystemExit("Could not safely patch the nullable gateway route lookup")
-          missing = s.count("{") - s.count("}")
-          if missing > 0:
-              s = s.rstrip() + "\n" + ("}\n" * missing)
-          elif missing < 0:
-              raise SystemExit("SetupActivity has unmatched closing braces")
-          setup.write_text(s)
-
-          client = Path("app/src/main/java/com/example/routermanager/TpLinkLegacyClient.kt")
-          s = client.read_text()
-          s = s.replace("leases.forEach { row ->", "for (row in leases) {", 1)
-          continue_pos = s.find("continue@forEach")
-          if continue_pos < 0:
-              raise SystemExit("Could not find the lease-loop skip label")
-          s = s[:continue_pos] + "continue" + s[continue_pos + len("continue@forEach"):]
-
-          s = s.replace("associated.forEach { row ->", "for (row in associated) {", 1)
-          continue_pos = s.find("continue@forEach")
-          if continue_pos < 0:
-              raise SystemExit("Could not find the associated-device skip label")
-          s = s[:continue_pos] + "continue" + s[continue_pos + len("continue@forEach"):]
-
-          s = s.replace("regex.find(body)?.groupValues.getOrNull(1)",
-                        "regex.find(body)?.groupValues?.getOrNull(1)")
-          s = s.replace("private data class Session(\n        val cookie: String,", "private data class Session(\n        var cookie: String,", 1)
-          s = s.replace("extractRpaParameter", "extractRsaParameter")
-          s = s.replace(") ::\n", ") ?:\n")
-          if "private fun logout(session: Session)" not in s:
-              anchor = "    private fun execute(session: Session, actions: List<Action>): Parsed {"
-              method = """    /** Best-effort logout using the router's legacy CGI endpoint. */
-          private fun logout(session: Session) {
-              try {
-                  execute(session, listOf(Action(8, "/cgi/logout")))
-              } catch (_: Exception) {
-                  // The session may already have expired or the router may be rebooting.
-              }
-          }
-
-          """
-              if anchor not in s:
-                  raise SystemExit("Could not find insertion point for router logout()")
-              s = s.replace(anchor, method + anchor, 1)
-          if "private val LOGIN_SCRIPTS" not in s:
-              anchor = "        private const val DEFAULT_STACK"
-              scripts = """        private val LOGIN_SCRIPTS = listOf(
-                  "oid_str.js", "str.js", "err.js", "language.js", "root.js",
-                  "cryptoJS.min.js", "encrypt.js", "tpEncrypt.js", "lib.js"
-              )
-          """
-              if anchor not in s:
-                  raise SystemExit("Could not find companion object insertion point for login scripts")
-              s = s.replace(anchor, scripts + anchor, 1)
-          client.write_text(s)
-          PY
 
       - name: Build debug APK
         run: |
