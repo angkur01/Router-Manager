@@ -44,20 +44,36 @@ jobs:
           setup = Path("app/src/main/java/com/example/routermanager/SetupActivity.kt")
           s = setup.read_text()
           s = s.replace("root.addView(connectButton, LayoutParams(", "root.addView(connectButton, LinearLayout.LayoutParams(")
-          s = s.replace("connectivity.getLinkProperties(network)\\n                        .routes",
-                        "connectivity.getLinkProperties(network)\\n                        ?.routes")
-          if s.rstrip().endswith("}") and not s.rstrip().endswith("}\\n}"):
-              s = s.rstrip() + "\\n}\\n"
+          old_routes = """                    connectivity.getLinkProperties(network)
+                          ?.routes
+                          ?.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }
+                          ?.gateway
+                          ?.hostAddress"""
+          new_routes = """                    connectivity.getLinkProperties(network)?.let { properties ->
+                        properties.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }
+                            ?.gateway?.hostAddress
+                    }"""
+          s = s.replace(old_routes, new_routes)
           setup.write_text(s)
 
           client = Path("app/src/main/java/com/example/routermanager/TpLinkLegacyClient.kt")
           s = client.read_text()
-          s = s.replace("leases.forEach { row ->", "leases.forEach leaseLoop@ { row ->")
-          s = s.replace('normalizeMac(row["MACAddress"]) ?: return@forEach',
-                        'normalizeMac(row["MACAddress"]) ?: return@leaseLoop')
-          s = s.replace("associated.forEach { row ->", "associated.forEach associatedLoop@ { row ->")
-          s = s.replace('normalizeMac(row["associatedDeviceMACAddress"]) ?: return@forEach',
-                        'normalizeMac(row["associatedDeviceMACAddress"]) ?: return@associatedLoop')
+          lease_start = s.find("            leases.forEach { row ->")
+          lease_end = s.find("            // Parse Wi-Fi associated devices", lease_start)
+          if lease_start >= 0 and lease_end > lease_start:
+              block = s[lease_start:lease_end]
+              block = block.replace("leases.forEach { row ->", "leases.forEach leaseLoop@ { row ->")
+              block = block.replace("return@forEach", "return@leaseLoop")
+              s = s[:lease_start] + block + s[lease_end:]
+
+          assoc_start = s.find("            associated.forEach { row ->")
+          assoc_end = s.find("            // Parse Wi-Fi radio state", assoc_start)
+          if assoc_start >= 0 and assoc_end > assoc_start:
+              block = s[assoc_start:assoc_end]
+              block = block.replace("associated.forEach { row ->", "associated.forEach associatedLoop@ { row ->")
+              block = block.replace("return@forEach", "return@associatedLoop")
+              s = s[:assoc_start] + block + s[assoc_end:]
+
           s = s.replace("regex.find(body)?.groupValues.getOrNull(1)",
                         "regex.find(body)?.groupValues?.getOrNull(1)")
           if "private fun logout(session: Session)" not in s:
