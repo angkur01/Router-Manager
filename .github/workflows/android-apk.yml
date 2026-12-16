@@ -75,7 +75,7 @@ jobs:
               if anchor not in s:
                   raise SystemExit("Could not find insertion point for router logout()")
               s = s.replace(anchor, method + anchor, 1)
-          if "LOGIN_SCRIPTS" not in s:
+          if "private val LOGIN_SCRIPTS" not in s:
               anchor = "        private const val DEFAULT_STACK"
               scripts = """        private val LOGIN_SCRIPTS = listOf(
                   "oid_str.js", "str.js", "err.js", "language.js", "root.js",
