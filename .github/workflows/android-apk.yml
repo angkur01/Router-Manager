@@ -34,9 +34,59 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Apply uploaded project fixes
+        shell: bash
         run: |
           unzip -o imported-fix/router-manager-overlay.zip -d .
           chmod +x ./gradlew
+          python3 - <<'PY'
+          from pathlib import Path
+
+          setup = Path("app/src/main/java/com/example/routermanager/SetupActivity.kt")
+          s = setup.read_text()
+          s = s.replace("root.addView(connectButton, LayoutParams(", "root.addView(connectButton, LinearLayout.LayoutParams(")
+          s = s.replace("connectivity.getLinkProperties(network)\\n                        .routes",
+                        "connectivity.getLinkProperties(network)\\n                        ?.routes")
+          if s.rstrip().endswith("}") and not s.rstrip().endswith("}\\n}"):
+              s = s.rstrip() + "\\n}\\n"
+          setup.write_text(s)
+
+          client = Path("app/src/main/java/com/example/routermanager/TpLinkLegacyClient.kt")
+          s = client.read_text()
+          s = s.replace("leases.forEach { row ->", "leases.forEach leaseLoop@ { row ->")
+          s = s.replace('normalizeMac(row["MACAddress"]) ?: return@forEach',
+                        'normalizeMac(row["MACAddress"]) ?: return@leaseLoop')
+          s = s.replace("associated.forEach { row ->", "associated.forEach associatedLoop@ { row ->")
+          s = s.replace('normalizeMac(row["associatedDeviceMACAddress"]) ?: return@forEach',
+                        'normalizeMac(row["associatedDeviceMACAddress"]) ?: return@associatedLoop')
+          s = s.replace("regex.find(body)?.groupValues.getOrNull(1)",
+                        "regex.find(body)?.groupValues?.getOrNull(1)")
+          if "private fun logout(session: Session)" not in s:
+              anchor = "    private fun execute(session: Session, actions: List<Action>): Parsed {"
+              method = """    /** Best-effort logout using the router's legacy CGI endpoint. */
+          private fun logout(session: Session) {
+              try {
+                  execute(session, listOf(Action(8, "/cgi/logout")))
+              } catch (_: Exception) {
+                  // The session may already have expired or the router may be rebooting.
+              }
+          }
+
+          """
+              if anchor not in s:
+                  raise SystemExit("Could not find insertion point for router logout()")
+              s = s.replace(anchor, method + anchor, 1)
+          if "LOGIN_SCRIPTS" not in s:
+              anchor = "        private const val DEFAULT_STACK"
+              scripts = """        private val LOGIN_SCRIPTS = listOf(
+                  "oid_str.js", "str.js", "err.js", "language.js", "root.js",
+                  "cryptoJS.min.js", "encrypt.js", "tpEncrypt.js", "lib.js"
+              )
+          """
+              if anchor not in s:
+                  raise SystemExit("Could not find companion object insertion point for login scripts")
+              s = s.replace(anchor, scripts + anchor, 1)
+          client.write_text(s)
+          PY
 
       - name: Build debug APK and compile tests
         run: |
