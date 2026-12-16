@@ -45,8 +45,8 @@ jobs:
           setup = Path("app/src/main/java/com/example/routermanager/SetupActivity.kt")
           s = setup.read_text()
           s = s.replace("root.addView(connectButton, LayoutParams(", "root.addView(connectButton, LinearLayout.LayoutParams(", 1)
-          route_pattern = r"connectivity\.getLinkProperties\(network\)\s*\.routes\s*\.firstOrNull\s*\{([^}]*)\}\s*\.gateway\s*\.hostAddress"
-          route_replacement = r"connectivity.getLinkProperties(network)?.routes?.firstOrNull {\1 }?.gateway?.hostAddress"
+          route_pattern = r"connectivity\.getLinkProperties\(network\)\s*\.routes\s*\.firstOrNull(\s*\{[^}]*\})\s*\?\.gateway\s*\?\.hostAddress"
+          route_replacement = r"connectivity.getLinkProperties(network)?.routes?.firstOrNull\1?.gateway?.hostAddress"
           s, route_count = re.subn(route_pattern, route_replacement, s, count=1)
           list_count = route_count
           if route_count != 1 or list_count != 1:
