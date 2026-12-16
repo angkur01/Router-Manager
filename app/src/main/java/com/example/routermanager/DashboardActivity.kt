@@ -42,7 +42,7 @@ class DashboardActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         host = settingsPrefs.getString(PrefsKeys.KEY_ROUTER_HOST, "") ?: ""
-        username = settingsPrefs.getString(PrefsKeys.KEY_ROUTER_USERNAME, "admin") ?: "admin"
+        username = "admin"
         password = SecureStore.readPassword(this).orEmpty()
 
         if (host.isBlank() || password.isBlank()) {
