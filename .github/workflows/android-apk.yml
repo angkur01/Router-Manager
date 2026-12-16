@@ -45,13 +45,10 @@ jobs:
           setup = Path("app/src/main/java/com/example/routermanager/SetupActivity.kt")
           s = setup.read_text()
           s = s.replace("root.addView(connectButton, LayoutParams(", "root.addView(connectButton, LinearLayout.LayoutParams(", 1)
-          s, route_count = re.subn(
-              r"(connectivity\.getLinkProperties\(network\)\s*)\.routes",
-              r"\1?.routes",
-              s,
-              count=1
-          )
-          s, list_count = re.subn(r"(\?\.routes\s*)\.firstOrNull", r"\1?.firstOrNull", s, count=1)
+          route_pattern = r"connectivity\.getLinkProperties\(network\)\s*\.routes\s*\.firstOrNull\s*\{([^}]*)\}\s*\.gateway\s*\.hostAddress"
+          route_replacement = r"connectivity.getLinkProperties(network)?.routes?.firstOrNull {\1 }?.gateway?.hostAddress"
+          s, route_count = re.subn(route_pattern, route_replacement, s, count=1)
+          list_count = route_count
           if route_count != 1 or list_count != 1:
               raise SystemExit("Could not safely patch the nullable gateway route lookup")
           missing = s.count("{") - s.count("}")
@@ -64,20 +61,16 @@ jobs:
           client = Path("app/src/main/java/com/example/routermanager/TpLinkLegacyClient.kt")
           s = client.read_text()
           s = s.replace("leases.forEach { row ->", "for (row in leases) {", 1)
-          lease_pos = s.find("for (row in leases) {")
-          associated_call = s.find("associated.forEach { row ->", lease_pos)
-          lease_return = s.find("return@forEach", lease_pos)
-          if lease_pos < 0 or associated_call < 0 or lease_return < 0 or lease_return > associated_call:
-              raise SystemExit("Could not safely convert the lease loop")
-          s = s[:lease_return] + "continue" + s[lease_return + len("return@forEach"):]
+          continue_pos = s.find("continue@forEach")
+          if continue_pos < 0:
+              raise SystemExit("Could not find the lease-loop skip label")
+          s = s[:continue_pos] + "continue" + s[continue_pos + len("continue@forEach"):]
 
           s = s.replace("associated.forEach { row ->", "for (row in associated) {", 1)
-          associated_pos = s.find("for (row in associated) {")
-          associated_return = s.find("return@forEach", associated_pos)
-          next_function = s.find("\n    private fun ", associated_pos)
-          if associated_pos < 0 or associated_return < 0 or (next_function >= 0 and associated_return > next_function):
-              raise SystemExit("Could not safely convert the associated-device loop")
-          s = s[:associated_return] + "continue" + s[associated_return + len("return@forEach"):]
+          continue_pos = s.find("continue@forEach")
+          if continue_pos < 0:
+              raise SystemExit("Could not find the associated-device skip label")
+          s = s[:continue_pos] + "continue" + s[continue_pos + len("continue@forEach"):]
 
           s = s.replace("regex.find(body)?.groupValues.getOrNull(1)",
                         "regex.find(body)?.groupValues?.getOrNull(1)")
