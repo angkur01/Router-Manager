@@ -74,6 +74,9 @@ jobs:
 
           s = s.replace("regex.find(body)?.groupValues.getOrNull(1)",
                         "regex.find(body)?.groupValues?.getOrNull(1)")
+          s = s.replace("private data class Session(\n        val cookie: String,", "private data class Session(\n        var cookie: String,", 1)
+          s = s.replace("extractRpaParameter", "extractRsaParameter")
+          s = s.replace(") ::\n", ") ?:\n")
           if "private fun logout(session: Session)" not in s:
               anchor = "    private fun execute(session: Session, actions: List<Action>): Parsed {"
               method = """    /** Best-effort logout using the router's legacy CGI endpoint. */
