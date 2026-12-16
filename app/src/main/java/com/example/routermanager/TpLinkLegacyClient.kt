@@ -573,7 +573,7 @@ class TpLinkLegacyClient(
                         // body so the caller can report the real HTTP status.
                         if (status in 400..599) {
                             output.write(sizeLine.toByteArray(Charsets.ISO_8859_1))
-                            output.write("\\r\\n".toByteArray(Charsets.ISO_8859_1))
+                            output.write("\r\n".toByteArray(Charsets.ISO_8859_1))
                             output.write(readToEnd(stream))
                             return output.toByteArray()
                         }
