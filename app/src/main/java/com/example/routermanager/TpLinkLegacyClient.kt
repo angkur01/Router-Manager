@@ -522,7 +522,7 @@ class TpLinkLegacyClient(
 
             val bytes = when {
                 responseHeaders["transfer-encoding"]?.contains("chunked", true) == true ->
-                    readChunked(source)
+                    readChunked(source, status)
                 responseHeaders["content-length"]?.toIntOrNull() != null ->
                     readExact(source, responseHeaders["content-length"]!!.toInt())
                 !keepAlive -> readToEnd(source)
@@ -558,7 +558,7 @@ class TpLinkLegacyClient(
             return bytes
         }
 
-        private fun readChunked(stream: BufferedInputStream): ByteArray {
+        private fun readChunked(stream: BufferedInputStream, status: Int): ByteArray {
             val output = ByteArrayOutputStream()
             while (true) {
                 // Some router firmwares insert empty lines or chunk extensions.
@@ -566,8 +566,20 @@ class TpLinkLegacyClient(
                 while (sizeLine.isEmpty()) sizeLine = readLine(stream).trim()
                 val token = sizeLine.substringBefore(';').trim().removePrefix("0x").removePrefix("0X")
                 val hex = Regex("^[0-9A-Fa-f]+").find(token)?.value
-                    ?: throw IOException("Router sent an unreadable chunk header: " +
-                        sizeLine.take(40).ifBlank { "<empty>" })
+                    ?: run {
+                        // WR841N V14 firmware sometimes advertises chunked transfer
+                        // encoding on HTTP error pages but sends the body unchunked.
+                        // Preserve the consumed first line and return the raw error
+                        // body so the caller can report the real HTTP status.
+                        if (status in 400..599) {
+                            output.write(sizeLine.toByteArray(Charsets.ISO_8859_1))
+                            output.write("\\r\\n".toByteArray(Charsets.ISO_8859_1))
+                            output.write(readToEnd(stream))
+                            return output.toByteArray()
+                        }
+                        throw IOException("Router sent an unreadable chunk header: " +
+                            sizeLine.take(40).ifBlank { "<empty>" })
+                    }
                 val size = hex.toLongOrNull(16)
                     ?: throw IOException("Router sent an invalid chunk length.")
                 if (size == 0L) {
