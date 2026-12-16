@@ -40,7 +40,7 @@ jobs:
 
       - name: Build debug APK and compile tests
         run: |
-          ./gradlew --no-daemon --stacktrace testDebugUnitTest compileDebugAndroidTest assembleDebug
+          ./gradlew --no-daemon --max-workers=2 --stacktrace testDebugUnitTest compileDebugAndroidTest assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
