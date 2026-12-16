@@ -46,8 +46,8 @@ jobs:
           s = setup.read_text()
           s = s.replace("root.addView(connectButton, LayoutParams(", "root.addView(connectButton, LinearLayout.LayoutParams(", 1)
           s, route_count = re.subn(
-              r"(connectivity\\.getLinkProperties\\(network\\)\\s*)\\.routes",
-              r"\\1?.routes",
+              r"(connectivity\.getLinkProperties\(network\)\s*)\.routes",
+              r"\1?.routes",
               s,
               count=1
           )
@@ -55,7 +55,7 @@ jobs:
               raise SystemExit("Could not safely patch the nullable gateway route lookup")
           missing = s.count("{") - s.count("}")
           if missing > 0:
-              s = s.rstrip() + "\\n" + ("}\\n" * missing)
+              s = s.rstrip() + "\n" + ("}\n" * missing)
           elif missing < 0:
               raise SystemExit("SetupActivity has unmatched closing braces")
           setup.write_text(s)
