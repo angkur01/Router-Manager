@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-apk-\${{ github.ref }}
+  group: android-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -33,14 +33,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Apply repaired project overlay
-        run: |
-          unzip -o imported-fix/router-manager-overlay.zip -d .
-          chmod +x ./gradlew
-
       - name: Build debug APK
         run: |
-          ./gradlew --no-daemon --max-workers=2 --stacktrace assembleDebug
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --max-workers=2 --stacktrace testDebugUnitTest assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
