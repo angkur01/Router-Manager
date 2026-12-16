@@ -52,7 +52,7 @@ jobs:
               count=1
           )
           s, list_count = re.subn(r"(\?\.routes\s*)\.firstOrNull", r"\1?.firstOrNull", s, count=1)
-          if route_count != 1:
+          if route_count != 1 or list_count != 1:
               raise SystemExit("Could not safely patch the nullable gateway route lookup")
           missing = s.count("{") - s.count("}")
           if missing > 0:
